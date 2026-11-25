@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini-Hidra Web — Neander + SUB (0x70)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="badge">Neander + SUB (0x70)</span>
+      <h1 style="margin:0;font-size:18px;">Mini-Hidra Web IDE</h1>
+    </div>
+
+    <div class="toolbar">
+      <select id="example-select" onchange="loadExample(this.value)"></select>
+      <button class="btn" onclick="doAssemble()">Montar</button>
+      <button class="btn success" onclick="doRun()">Executar (Run)</button>
+      <button class="btn warning" onclick="doStep()">Passo (Step)</button>
+      <button class="btn secondary" onclick="doReset()">Reset</button>
+    </div>
+  </header>
+
+  <main class="grid-main">
+    <!-- Coluna 1: Editor Assembly -->
+    <section class="panel">
+      <div class="panel-header">
+        <span>Editor Assembly (Neander + SUB)</span>
+        <span style="font-size:11px;color:var(--text-muted);">ORG • DB • Rótulos • ; comentários</span>
+      </div>
+      <div class="panel-body">
+        <textarea id="asm-editor" spellcheck="false"></textarea>
+        <div id="asm-status" class="status-box ok">Pronto.</div>
+      </div>
+    </section>
+
+    <!-- Coluna 2: Registradores, Desempenho e ISA -->
+    <section class="panel">
+      <div class="panel-header">
+        <span>CPU & Desempenho</span>
+        <span id="reg-hlt" class="badge">ATIVO</span>
+      </div>
+      <div class="panel-body">
+        <div class="reg-grid">
+          <div class="reg-card">
+            <div class="reg-label">Acumulador (AC)</div>
+            <div id="reg-ac" class="reg-val">0 (0x00)</div>
+            <div id="reg-ac-sub" class="reg-sub">bin: 00000000 | uint: 0</div>
+          </div>
+          <div class="reg-card">
+            <div class="reg-label">Program Counter (PC)</div>
+            <div id="reg-pc" class="reg-val">0x00 (0)</div>
+            <div class="reg-sub">RI: <span id="reg-ri">0x00</span></div>
+          </div>
+          <div class="reg-card">
+            <div class="reg-label">Flags (NZ)</div>
+            <div id="reg-flags" class="reg-val">N=0 Z=1</div>
+            <div class="reg-sub">Complemento de 2</div>
+          </div>
+          <div class="reg-card">
+            <div class="reg-label">Execução (UC Verilog)</div>
+            <div id="reg-stats" class="reg-val" style="font-size:14px;">0 instr. | 0 ciclos</div>
+            <div id="reg-time" class="reg-sub">@50 MHz: 0 ns</div>
+          </div>
+        </div>
+
+        <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-top:4px;">ISA Suportada (12 Instruções)</div>
+        <table class="isa-table">
+          <thead>
+            <tr><th>Mnemônico</th><th>Opcode</th><th>Bytes</th><th>Ciclos</th><th>Operação</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>NOP</code></td><td>0x00</td><td>1</td><td>4</td><td>Sem operação</td></tr>
+            <tr><td><code>STA end</code></td><td>0x10</td><td>2</td><td>8</td><td>MEM[end] ← AC</td></tr>
+            <tr><td><code>LDA end</code></td><td>0x20</td><td>2</td><td>8</td><td>AC ← MEM[end]</td></tr>
+            <tr><td><code>ADD end</code></td><td>0x30</td><td>2</td><td>8</td><td>AC ← AC + MEM[end]</td></tr>
+            <tr><td><code>OR end</code></td><td>0x40</td><td>2</td><td>8</td><td>AC ← AC | MEM[end]</td></tr>
+            <tr><td><code>AND end</code></td><td>0x50</td><td>2</td><td>8</td><td>AC ← AC &amp; MEM[end]</td></tr>
+            <tr><td><code>NOT</code></td><td>0x60</td><td>1</td><td>4</td><td>AC ← ~AC</td></tr>
+            <tr><td><code><strong>SUB end</strong></code></td><td><strong>0x70</strong></td><td>2</td><td>8</td><td><strong>AC ← AC - MEM[end] (C2)</strong></td></tr>
+            <tr><td><code>JMP end</code></td><td>0x80</td><td>2</td><td>6</td><td>PC ← end</td></tr>
+            <tr><td><code>JN end</code></td><td>0x90</td><td>2</td><td>4/6</td><td>Se N=1, PC ← end</td></tr>
+            <tr><td><code>JZ end</code></td><td>0xA0</td><td>2</td><td>4/6</td><td>Se Z=1, PC ← end</td></tr>
+            <tr><td><code>HLT</code></td><td>0xF0</td><td>1</td><td>4</td><td>Para execução</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Coluna 3: Memória 256B & Exportação .coe/.bin -->
+    <section class="panel">
+      <div class="panel-header">
+        <span>Memória (256 Bytes)</span>
+        <select onchange="setMemDisplayMode(this.value)" style="padding:3px 6px;font-size:11.5px;">
+          <option value="signed" selected>Signed (C2)</option>
+          <option value="hex">Hex (00..FF)</option>
+          <option value="dec">Unsigned (0..255)</option>
+        </select>
+      </div>
+      <div class="panel-body">
+        <div id="mem-grid" class="mem-grid"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
+          <select onchange="setExportFormat(this.value)" style="padding:4px 8px;font-size:12px;">
+            <option value="coe10">.coe (Radix 10 — Vivado)</option>
+            <option value="coe16">.coe (Radix 16 — Vivado)</option>
+            <option value="bin">.bin (Binário 8-bit — $readmemb)</option>
+          </select>
+          <div style="display:flex;gap:6px;">
+            <button class="btn secondary" style="padding:5px 10px;font-size:12px;" onclick="copyExport()">Copiar</button>
+            <button class="btn" style="padding:5px 10px;font-size:12px;" onclick="downloadExport()">Baixar</button>
+          </div>
+        </div>
+        <pre id="export-preview" class="export-pre"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script src="assembler.js"></script>
+  <script src="simulator.js"></script>
+  <script src="examples.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
